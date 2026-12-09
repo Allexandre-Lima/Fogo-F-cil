@@ -74,7 +74,7 @@ header .btn{margin-left:8px}
 .seals svg{width:22px;height:22px;color:var(--or)}
 
 /* 2. como funciona: sticky stage, the bag turns with the scroll */
-#como{height:330vh}
+#como{height:250vh}
 #como .stick{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
 #como .wrap{height:100%;display:flex;flex-direction:column;justify-content:center}
 .steps{position:relative;max-width:520px;height:330px;margin-top:28px}
@@ -274,7 +274,7 @@ html.intro .hcta{opacity:.001}
   .seals{margin-top:16px;gap:8px}
   .seals li{height:32px;font-size:12px;padding:0 11px 0 6px}
   .seals svg{width:19px;height:19px}
-  #como{height:300vh}
+  #como{height:230vh}
   #como .wrap{justify-content:flex-end;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
   #como .h2{font-size:15px;letter-spacing:.14em;color:var(--or)}
   #como .eyebrow{display:none}

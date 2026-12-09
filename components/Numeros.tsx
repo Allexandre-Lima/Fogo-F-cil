@@ -10,8 +10,8 @@ export default function Numeros() {
   useGSAP(() => {
     const R = reduced();
     const st = ScrollTrigger.create({ trigger: scope.current, start: "top 62%", end: "max",
-      onEnter: () => gsap.to(FF, { num: 1, duration: R ? 0.2 : 0.7, ease: "inOut", overwrite: "auto" }),
-      onLeaveBack: () => gsap.to(FF, { num: 0, duration: R ? 0.2 : 0.5, ease: "inOut", overwrite: "auto" }) });
+      onEnter: () => gsap.to(FF, { num: 1, duration: R ? 0.2 : 0.45, ease: "inOut", overwrite: "auto" }),
+      onLeaveBack: () => gsap.to(FF, { num: 0, duration: R ? 0.2 : 0.35, ease: "inOut", overwrite: "auto" }) });
     requestAnimationFrame(() => { if (st.progress > 0) FF.num = 1; });   // landed mid-page
     const c = gsap.utils.toArray<HTMLElement>(".ncard");
     const tl = gsap.timeline({ scrollTrigger: { trigger: ".ngrid", start: "top 82%", once: true }, defaults: { ease: "out" } });

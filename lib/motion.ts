@@ -19,6 +19,6 @@ export const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matc
 
 export function scrollToEl(el: Element | null) {
   if (!el) return;
-  if (FF.lenis) FF.lenis.scrollTo(el as HTMLElement, { duration: 1.1 });
+  if (FF.lenis) FF.lenis.scrollTo(el as HTMLElement, { duration: 0.7 });
   else el.scrollIntoView({ behavior: reduced() ? "auto" : "smooth" });
 }

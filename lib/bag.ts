@@ -16,7 +16,7 @@ const loadImg = url => new Promise(res => { const i = new Image(); i.onload = ()
 let vw, vh, mob, dpr, CAMZ, KZ, S;
 function measure(){
   vw = innerWidth; vh = innerHeight; mob = vw < 820 || vw/vh < 0.9;
-  dpr = Math.min(devicePixelRatio || 1, 2);
+  dpr = Math.min(devicePixelRatio || 1, vw*vh > 1600*900 ? 1.25 : 1.5);
   CAMZ = (vh/2) / Math.tan(THREE.MathUtils.degToRad(9));
   KZ = (CAMZ + 1100) / CAMZ;
   S = mob ? vw/390 : Math.min(vw/1440, vh/900);
@@ -28,7 +28,7 @@ const off = [];
 const on = (t, ev, fn) => { t.addEventListener(ev, fn); off.push(() => t.removeEventListener(ev, fn)); };
 
 // ---------- renderer: transparent, so the brush lettering shows behind the bag ----------
-const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: dpr < 1.5, alpha:true, powerPreference:"high-performance" });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.setClearColor(0x000000, 0);
 const scene = new THREE.Scene();

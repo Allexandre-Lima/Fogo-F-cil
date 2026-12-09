@@ -9,7 +9,7 @@ export default function Motion() {
   useEffect(() => {
     const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
     if (reduced() || !fine) return;
-    const lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9 });
+    const lenis = new Lenis({ lerp: 0.16, wheelMultiplier: 1 });
     FF.lenis = lenis;
     lenis.on("scroll", ScrollTrigger.update);
     const tick = (t: number) => lenis.raf(t * 1000);

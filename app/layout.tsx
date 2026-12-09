@@ -18,7 +18,7 @@ const introScript = `(function(){var d=document.documentElement,rm=matchMedia('(
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" className={`${anton.variable} ${news.variable}`} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: introScript }} /></head>
+      <head><link rel="preload" as="image" href="/img/saco-c.webp" /><link rel="preload" as="image" href="/img/saco-back.webp" /><script dangerouslySetInnerHTML={{ __html: introScript }} /></head>
       <body>{children}</body>
     </html>
   );

@@ -39,7 +39,7 @@ export default function Como() {
     };
     gsap.set(steps, { autoAlpha: 0 });
     ScrollTrigger.create({ trigger: root, start: "top 55%", once: true, onEnter: () => { shown = true; show(stepAt(FF.como)); } });
-    gsap.to(FF, { como: 1, ease: "none", scrollTrigger: { trigger: root, start: "top top", end: "bottom bottom", scrub: R ? true : 0.6,
+    gsap.to(FF, { como: 1, ease: "none", scrollTrigger: { trigger: root, start: "top top", end: "bottom bottom", scrub: R ? true : 0.25,
       onUpdate: st => { if (shown) show(stepAt(st.progress)); } } });
   }, { scope });
 
