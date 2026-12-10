@@ -1,20 +1,20 @@
 # Fogo Fácil — site
 
-Landing page do Carvão Fogo Fácil: Next.js (exportação estática), GSAP 3 (`@gsap/react`, ScrollTrigger, CustomEase), three.js para o saco 3D e Lenis para a rolagem suave no desktop. Movimento segundo os princípios de Emil Kowalski (curvas, durações e coreografia em `lib/gsap.ts`, `app/globals.css` e em cada componente).
+Landing page do Carvão Fogo Fácil 1,5 kg. Vite + TypeScript, three.js 0.160 (saco e drinks em 3D), GSAP 3 com ScrollTrigger, Lenis 1.1 para a rolagem suave. Movimento segundo os princípios de Emil Kowalski.
 
 ## Rodar
 ```bash
 npm install
-npm run dev      # http://localhost:3000
-npm run build    # gera a pasta out/ (HTML, CSS e JS estáticos)
+npm run dev       # http://localhost:5173
+npm run build     # gera dist/ (HTML, CSS e JS estáticos)
+npm run preview   # serve o dist/
 ```
-A pasta `out/` pode ser publicada em qualquer hospedagem estática (Vercel, Netlify, Hostinger, GitHub Pages).
+Na Vercel o `vercel.json` já define o framework Vite e a pasta `dist/`.
 
 ## Onde mudar
-- Textos, WhatsApp, drinks, playlists e perguntas: `lib/site.ts`
-- Poses do saco por seção: `lib/motion.ts`
-- Saco 3D, brilho do selo e faíscas: `lib/bag.ts`
-- Imagens: `public/img/`
-
-## Provisório
-- Texto de "Quem faz" e a lista de pontos de venda (hoje aponta para o destaque do Instagram).
+- Textos dos drinks, playlists e WhatsApp: `src/data.ts`
+- Bloco principal (4 telas, troca ACENDE/BRASA, ar quente, churrasqueira): `src/stage.ts`
+- Saco 3D: `src/three/saco.ts` · Drinks 3D: `src/three/drinks.ts`
+- Seções de drinks e playlists: `src/sections.ts` · Rolagem e troca: `src/main.ts`
+- Demais seções: `index.html` · Estilos: `src/style.css`
+- Imagens e texturas: `public/`

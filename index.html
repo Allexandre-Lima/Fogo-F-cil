@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Fogo Fácil — O carvão que já vem com acendedor</title>
+<meta name="description" content="Carvão Fogo Fácil 1,5 kg: o saco vai inteiro para a churrasqueira. Acendeu o pavio, o fogo faz o resto. 30 minutos de brasa, até 4 pessoas, sem sujeira." />
+<meta name="theme-color" content="#121110" />
+<link rel="icon" href="./img/logo.png" />
+<link rel="preload" href="./fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="./fonts/archivo-narrow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+</head>
+<body>
+<div id="veil"><img src="./img/logo.png" alt="" /></div>
+
+<header id="nav">
+  <a class="brand" href="#topo" aria-label="Fogo Fácil, início"><span class="logo"></span></a>
+  <nav class="links">
+    <a href="#como-usar">COMO USAR</a><a href="#drinks">DRINKS</a><a href="#playlists">PLAYLISTS</a><a href="#onde-comprar">ONDE COMPRAR</a><a href="#revenda">REVENDA</a>
+  </nav>
+  <div class="pills">
+    <a class="pill outline" href="#onde-comprar">ONDE COMPRAR</a>
+    <a class="pill solid js-wa" data-msg="Olá! Quero comprar o Carvão Fogo Fácil." href="#" target="_blank" rel="noopener">QUERO O MEU</a>
+  </div>
+</header>
+
+<main>
+  <!-- bloco principal: canvas fixo + camada da frente -->
+  <section id="topo" class="stage-block" aria-label="Carvão Fogo Fácil">
+    <div id="stage-wrap">
+      <canvas id="stage" aria-hidden="true"></canvas>
+      <div id="front">
+        <div class="screen s0">
+          <button class="word-hit" aria-label="Trocar entre ACENDE e BRASA"></button>
+          <h1 class="sr">Fogo Fácil: o carvão que já vem com acendedor</h1>
+        </div>
+        <div class="screen s1"><p class="solid big" data-d="1000,600">SEM<br>SUJEIRA</p></div>
+        <div class="screen s2"></div>
+        <div class="screen s3"><p class="solid big" data-d="55,690">ATÉ 4<br>PESSOAS</p></div>
+      </div>
+    </div>
+    <div class="sr">
+      <h2>Acendeu o pavio, pronto. Sem sujeira.</h2><p>Nada de álcool, jornal ou mão preta. O saco vai inteiro para a churrasqueira.</p>
+      <h2>30 minutos de brasa na medida.</h2><p>Tempo certo para um churrasco ou um hambúrguer rápido.</p>
+      <h2>Mais tempo para o que importa. Até 4 pessoas.</h2><p>Já vem com acendedor, 30 min de brasa, sem sujeira.</p>
+    </div>
+  </section>
+
+  <div class="after">
+    <section id="como-usar" class="sec">
+      <p class="kicker">COMO USAR</p>
+      <h2 class="h">TRÊS PASSOS.<br><span>ZERO SUJEIRA.</span></h2>
+      <div class="howto">
+      <ol class="steps">
+        <li><b>01</b><h3>Saco inteiro na churrasqueira</h3><p>Não precisa abrir. Coloque o saco fechado, do jeito que veio.</p></li>
+        <li><b>02</b><h3>Acenda o pavio</h3><p>Um fósforo ou isqueiro no pavio. Sem álcool, sem jornal.</p></li>
+        <li><b>03</b><h3>Espere a brasa e asse</h3><p>O papel queima, o carvão pega sozinho. São 30 minutos de brasa.</p></li>
+      </ol>
+      <figure class="tt" data-id="7696312352907496711">
+        <button class="tt-poster" aria-label="Assistir ao vídeo do saco acendendo">
+          <span class="tt-play" aria-hidden="true"></span>
+          <span class="tt-cap">VEJA O SACO<br>ACENDENDO</span>
+          <span class="tt-src">vídeo do TikTok @ofogofacil</span>
+        </button>
+      </figure>
+      </div>
+      <a class="link-arrow" href="https://www.tiktok.com/@ofogofacil" target="_blank" rel="noopener">Mais vídeos no TikTok <i>→</i></a>
+    </section>
+
+    <section id="drinks" class="sec drinks">
+      <p class="kicker">DRINKS LATINOS</p>
+      <h2 class="h">PARA ACOMPANHAR<br><span>A BRASA.</span></h2>
+      <div class="drinks-ui">
+        <ul class="drink-tabs" role="tablist"></ul>
+        <div class="drink-view"><canvas id="drink3d" aria-hidden="true"></canvas><div class="drink-meta"></div></div>
+        <article class="recipe" aria-live="polite"></article>
+      </div>
+    </section>
+
+    <section id="playlists" class="sec playlists">
+      <p class="kicker">PLAYLISTS LATINAS</p>
+      <h2 class="h">A TRILHA<br><span>DO CHURRASCO.</span></h2>
+      <div class="pl-row" role="tablist"></div>
+      <p class="pl-note">Playlists oficiais do Spotify.</p>
+    </section>
+
+    <section id="onde-comprar" class="sec buy">
+      <p class="kicker">ONDE COMPRAR</p>
+      <h2 class="h">QUER O SEU?<br><span>É FÁCIL.</span></h2>
+      <div class="buy-grid">
+        <article class="buy-card hot">
+          <h3>Peça pelo WhatsApp</h3><p>Fale direto com a gente e saiba onde encontrar o Fogo Fácil mais perto de você.</p>
+          <a class="btn js-wa" data-msg="Olá! Quero comprar o Carvão Fogo Fácil." href="#" target="_blank" rel="noopener">QUERO O MEU</a>
+        </article>
+        <article class="buy-card">
+          <h3>Pontos de venda</h3><p>Já são <b>mais de 25 lojas</b> com Fogo Fácil, como a <b>Casa do Chaminé</b>. Chame no WhatsApp para saber a mais perto de você.</p>
+          <a class="btn ghost" href="https://www.instagram.com/casadochamine/" target="_blank" rel="noopener">VER NO INSTAGRAM</a>
+        </article>
+      </div>
+    </section>
+
+    <section id="revenda" class="sec resell">
+      <p class="kicker">REVENDA</p>
+      <div class="resell-grid">
+        <div>
+          <p class="big-num"><span class="count" data-to="25">25</span><i>+</i></p>
+          <p class="big-lbl">pontos de venda já acendem com a gente</p>
+        </div>
+        <div class="resell-copy">
+          <h2 class="h">O PRÓXIMO<br><span>PODE SER O SEU.</span></h2>
+          <p>Torne-se um revendedor e seja você também um ponto de venda Fogo Fácil. Um produto que se explica na prateleira: o cliente vê, entende e leva para o churrasco.</p>
+          <ul class="resell-facts">
+            <li><b>1,5 kg</b><span>pronto para usar</span></li>
+            <li><b>30 min</b><span>de brasa</span></li>
+            <li><b>4</b><span>pessoas por saco</span></li>
+          </ul>
+          <a class="btn js-wa" data-msg="Olá! Quero ser um ponto de venda Fogo Fácil." href="#" target="_blank" rel="noopener">QUERO SER UM PONTO DE VENDA</a>
+          <p class="fine">Mercado, açougue, adega, conveniência ou loja de churrasco.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span class="logo big"></span>
+      <p class="tag">Acendeu o pavio, o fogo faz o resto.</p>
+      <nav class="social">
+        <a href="https://www.instagram.com/fogo_facil/" target="_blank" rel="noopener">Instagram</a>
+        <a href="https://www.tiktok.com/@ofogofacil" target="_blank" rel="noopener">TikTok</a>
+        <a class="js-wa" data-msg="Olá! Vim pelo site do Fogo Fácil." href="#" target="_blank" rel="noopener">WhatsApp</a>
+      </nav>
+      <p class="legal">© 2026 Fogo Fácil. Carvão vegetal 1,5 kg.</p>
+    </footer>
+  </div>
+</main>
+<a class="sticky-cta js-wa" data-msg="Olá! Quero comprar o Carvão Fogo Fácil." href="#" target="_blank" rel="noopener">QUERO O MEU</a>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
