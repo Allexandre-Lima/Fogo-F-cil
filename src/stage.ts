@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createSacoModel, SacoRuntime } from './three/saco';
+import { createGrill, GrillRuntime } from './three/grill';
 
 export const C = { stage: '#121110', laranja: '#F85E00', ink: '#eeede8', cinza: '#8A8580', label: '#9a948c', divider: '#3a3835' };
 export const STATES = {
@@ -102,10 +103,9 @@ function objectSheet() {
 }
 const CELLS = [[0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5], [0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5]]; // u,v,w,h (v de baixo)
 type Obj = { mesh: THREE.Mesh; sec: number; x: number; y: number; w: number; rot: number; par: number; phase: number };
-const OBJS_D: [number, number, number, number, number, number][] = [ // sec, cell, x, y, width, rot
-  [0, 1, 880, 220, 180, -2.34], [1, 0, 930, 140, 150, 0.05], [1, 2, 805, 166, 40, 0], [1, 2, 888, 244, 46, 0], [1, 3, 1248, 588, 70, 2.0], [1, 2, 1025, 669, 46, 0], [1, 1, 1084, 738, 140, 0.1],
-  [2, 0, 812, 760, 150, 0.1], [2, 3, 1360, 664, 90, 0.5], [3, 1, 1160, 173, 170, 3.14], [3, 0, 620, 820, 170, 3.3], [3, 2, 187, 800, 32, 0]];
-const OBJS_M: [number, number, number, number, number, number][] = [[0, 1, 70, 440, 80, -2.34], [1, 0, 300, 470, 90, 0.1], [1, 2, 60, 520, 30, 0], [2, 3, 330, 420, 60, 0.4], [3, 1, 320, 120, 90, 3.1]];
+// sem objetos flutuantes (removidos a pedido do cliente)
+const OBJS_D: [number, number, number, number, number, number][] = [];
+const OBJS_M: [number, number, number, number, number, number][] = [];
 
 const VERT = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 const HAZE = `
@@ -116,34 +116,13 @@ vec2 haze(vec2 uv){ vec2 d=(uv-uBag)/uBagR; float fall=exp(-dot(d,d)*2.2)*(0.55+
   float n1=vn(uv*vec2(18.,34.)+vec2(0.,-uTime*1.6)); float n2=vn(uv*vec2(41.,70.)+vec2(uTime*0.4,-uTime*2.7));
   return vec2(n1-.5, n2-.5)*0.009*uHaze*fall; }`;
 
-function grillCanvas(part: 'back' | 'front' | 'glow') {
-  const W = 1024, H = part === 'back' ? 640 : 512; const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d')!;
-  if (part === 'back') { // parede de trás + leito de brasa
-    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2a2725'); g.addColorStop(1, '#0d0c0b'); x.fillStyle = g; x.beginPath(); x.roundRect(40, 96, W - 80, H - 96, 18); x.fill();
-    x.fillStyle = '#4a4542'; x.fillRect(40, 96, W - 80, 10);
-    for (let i = 0; i < 26; i++) { const cx = 80 + Math.random() * (W - 160), cy = 470 + Math.random() * 90; x.fillStyle = ['#1c1a19', '#262321', '#141312'][i % 3]; x.beginPath(); x.ellipse(cx, cy, 40 + Math.random() * 30, 24 + Math.random() * 10, Math.random(), 0, 7); x.fill(); }
-  } else if (part === 'glow') {
-    x.setTransform(1, 0, 0, 0.5, 0, H * 0.25); const g = x.createRadialGradient(W / 2, H * 0.5, 10, W / 2, H * 0.5, W * 0.49); g.addColorStop(0, 'rgba(255,190,80,1)'); g.addColorStop(0.35, 'rgba(255,90,0,.75)'); g.addColorStop(1, 'rgba(255,60,0,0)');
-    x.fillStyle = g; x.fillRect(0, 0, W, H * 2);
-  } else { // frente da churrasqueira
-    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3b3734'); g.addColorStop(0.08, '#1d1b1a'); g.addColorStop(1, '#0b0a0a');
-    x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.lineTo(W, 0); x.lineTo(W - 60, H - 150); x.quadraticCurveTo(W - 70, H - 110, W - 120, H - 110); x.lineTo(120, H - 110); x.quadraticCurveTo(70, H - 110, 60, H - 150); x.closePath(); x.fill();
-    x.fillStyle = '#5a5450'; x.fillRect(0, 0, W, 8);
-    x.fillStyle = '#0a0909'; for (let i = 0; i < 7; i++) { x.beginPath(); x.roundRect(250 + i * 76, 190, 44, 12, 6); x.fill(); } x.fillStyle = '#F85E00'; x.globalAlpha = .9; x.font = '64px Anton'; x.textAlign = 'center'; x.globalAlpha = 1;
-    x.strokeStyle = '#151413'; x.lineWidth = 22; x.lineCap = 'round'; x.beginPath(); x.moveTo(200, H - 110); x.lineTo(160, H - 10); x.moveTo(W - 200, H - 110); x.lineTo(W - 160, H - 10); x.stroke();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
 export class Stage {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(18, 1, 1, 20000);
   f!: Frame; CAMZ = 1; KZ = 1; planes: THREE.Mesh[] = []; objs: Obj[] = []; saco: SacoRuntime; sacoPivot = new THREE.Group(); shadow: THREE.Mesh;
   heroMat!: THREE.ShaderMaterial; hero: Record<StateKey, ReturnType<typeof heroLayers>> = {} as any; heroTex: THREE.Texture[] = [];
   cur: StateKey = 'A'; next: StateKey = 'B'; pw = 0; slide = 0; sacoVisible = true; heroBrasa = 0; finalBrasa = 0; reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   grill: HTMLImageElement | null = null; sheet = objectSheet(); sparks!: THREE.Points;
-  gBack = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.625), new THREE.MeshBasicMaterial({ map: grillCanvas('back'), transparent: true }));
-  gGlow = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), new THREE.MeshBasicMaterial({ map: grillCanvas('glow'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
-  gFront = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), new THREE.MeshBasicMaterial({ map: grillCanvas('front'), transparent: true }));
+  bbq: GrillRuntime = createGrill();
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.NoToneMapping;
     const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -158,9 +137,9 @@ export class Stage {
     this.sparks = new THREE.Points(pg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uA: { value: 0 }, uW: { value: 300 }, uH: { value: 500 }, uS: { value: 1 } },
       vertexShader: `attribute float seed; uniform float uTime,uW,uH,uS; varying float vA; void main(){ float t=fract(seed*7.3+uTime*(0.18+seed*0.25)); vec3 p=vec3((seed-.5)*uW + sin(t*9.+seed*40.)*18.*uS, t*uH, 0.); vA=1.-t; vec4 mv=modelViewMatrix*vec4(p,1.); gl_PointSize=(2.+seed*4.)*uS*2.; gl_Position=projectionMatrix*mv; }`,
       fragmentShader: `uniform float uA; varying float vA; void main(){ float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.0,d)*vA*uA; gl_FragColor=vec4(1.,.55+.3*vA,.15,a); }` }));
-    this.scene.add(this.sparks); this.gFront.renderOrder = 10; (this.gFront.material as THREE.Material).depthTest = false;  this.scene.add(this.gBack, this.gGlow, this.gFront);
+    this.scene.add(this.sparks); this.bbq.group.rotation.x = 0.2; this.scene.add(this.bbq.group);
   }
-  grillDesign() { return this.f.mobile ? { x: 195, y: 650, w: 340 } : { x: 1060, y: 690, w: 560 }; }
+  grillDesign() { return this.f.mobile ? { x: 195, y: 640, w: 340 } : { x: 1060, y: 640, w: 560 }; }
   placeAt(m: THREE.Object3D, px: number, py: number, wpx: number, z: number) { const mag = this.CAMZ / (this.CAMZ - z); m.position.set((px - this.f.vw / 2) / mag, -(py - this.f.vh / 2) / mag, z); m.scale.setScalar(wpx / mag); }
   async build(grill: HTMLImageElement) {
     this.grill = grill; this.resize();
@@ -240,10 +219,9 @@ export class Stage {
     const warm = this.scene.getObjectByName('warm') as THREE.PointLight; warm.intensity = br * 3.5; warm.position.set((bx - f.vw / 2) / mag, -(by + bag.h * 0.4 - vh / 2) / mag, z + 200);
     // churrasqueira (só na 4ª tela)
     const gw = gd.w * f.S; const showG = top3 < vh * 1.2;
-    [this.gBack, this.gGlow, this.gFront].forEach(m => m.visible = showG);
-    this.placeAt(this.gBack, gpx, gy + gw * 0.138, gw, 120);
-    this.placeAt(this.gGlow, gpx, gy - gw * 0.05, gw * 1.1, 140); (this.gGlow.material as THREE.MeshBasicMaterial).opacity = this.finalBrasa * (0.85 + 0.15 * Math.sin(t * 7));
-    this.placeAt(this.gFront, gpx, gy + gw * 0.25, gw, 330);
+    this.bbq.group.visible = showG;
+    const gs = (bag.h / this.saco.height) / mag * 0.88; this.bbq.group.position.set((gpx - f.vw / 2) / mag, -(gy - vh / 2) / mag, z); this.bbq.group.scale.setScalar(gs);
+    this.bbq.setHeat(this.finalBrasa); this.bbq.tick(t);
     // sombra
     this.shadow.visible = this.sacoVisible && drop < 0.4; this.shadow.position.set((bx + 10 * f.S - f.vw / 2) * KZ, -(by + bag.h * 0.5 - vh / 2) * KZ, -1097);
     this.shadow.scale.set(bag.w * 1.3 * KZ, bag.w * 0.35 * KZ, 1);

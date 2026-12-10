@@ -57,11 +57,34 @@ async function boot() {
 
   addEventListener('resize', () => { stage.resize(); layoutFront(); ScrollTrigger.refresh(); });
 
-  // revelações das seções (entrada coreografada: título, depois conteúdo)
-  if (!reduced) document.querySelectorAll('.after .sec').forEach(sec => {
-    const items = sec.querySelectorAll('.kicker, .h, .steps li, .tt, .link-arrow, .drinks-ui, .pl, .pl-note, .buy-card, .resell-copy > p, .resell-facts, .resell .btn');
-    gsap.from(items, { opacity: 0, y: 24, duration: 0.7, ease: 'power3.out', stagger: 0.06, scrollTrigger: { trigger: sec, start: 'top 75%', once: true } });
+  // títulos: cada linha sobe de dentro de uma máscara
+  document.querySelectorAll<HTMLElement>('.after .h').forEach(h => {
+    h.innerHTML = h.innerHTML.split(/<br\s*\/?>/i).map(l => `<span class="ln"><span class="ln-i">${l}</span></span>`).join('');
   });
+  // pontos de venda: 25 acesos + 1 vazio ("o próximo pode ser o seu")
+  document.querySelectorAll<HTMLElement>('.pins').forEach(box => { box.innerHTML = '<i></i>'.repeat(25) + '<i class="you"></i>'; });
+
+  // revelações das seções (entrada coreografada: título, depois conteúdo)
+  if (!reduced) document.querySelectorAll<HTMLElement>('.after .sec').forEach(sec => {
+    const tl = gsap.timeline({ scrollTrigger: { trigger: sec, start: 'top 75%', once: true }, defaults: { ease: 'power3.out' } });
+    const kick = sec.querySelector('.kicker'); if (kick) tl.from(kick, { opacity: 0, y: 12, duration: 0.5 }, 0);
+    const lines = sec.querySelectorAll('.h .ln-i');
+    if (lines.length) tl.from(lines, { yPercent: 105, duration: 0.9, ease: 'expo.out', stagger: 0.08 }, 0.05);
+    const items = sec.querySelectorAll('.steps li, .tt, .link-arrow, .drinks-ui, .pl, .pl-note, .buy-card, .resell-copy > p, .resell-facts li, .resell .btn, .resell .fine, .big-lbl');
+    if (items.length) tl.from(items, { opacity: 0, y: 24, duration: 0.7, stagger: (i: number) => i * 0.06 + (i % 2) * 0.015, clearProps: 'transform,opacity' }, 0.25);
+    const pins = sec.querySelectorAll('.pins i:not(.you)');
+    if (pins.length) tl.from(pins, { scale: 0.4, opacity: 0.15, duration: 0.35, ease: 'back.out(2)', stagger: { each: 0.03, from: 'random' } }, 0.6);
+  });
+  // brilho do cartão do WhatsApp: segue o ponteiro com atraso (lerp), só com mouse
+  if (!reduced && matchMedia('(hover: hover) and (pointer: fine)').matches) document.querySelectorAll<HTMLElement>('.buy-card.hot').forEach(card => {
+    const g = card.querySelector<HTMLElement>('.glow')!; const p = { x: 0, y: 0 }; const tx = gsap.quickTo(g, 'x', { duration: 0.6, ease: 'power3.out' }); const ty = gsap.quickTo(g, 'y', { duration: 0.6, ease: 'power3.out' });
+    card.addEventListener('pointerenter', e => { const r = card.getBoundingClientRect(); p.x = e.clientX - r.left; p.y = e.clientY - r.top; gsap.set(g, { x: p.x, y: p.y }); card.classList.add('lit'); });
+    card.addEventListener('pointermove', e => { const r = card.getBoundingClientRect(); tx(e.clientX - r.left); ty(e.clientY - r.top); });
+    card.addEventListener('pointerleave', () => card.classList.remove('lit'));
+  });
+  // marquee do rodapé só anda quando está na tela
+  const foot = document.querySelector<HTMLElement>('.foot');
+  if (foot) new IntersectionObserver(([e]) => foot.classList.toggle('off', !e.isIntersecting)).observe(foot);
 
   // vídeo do TikTok: o player oficial só carrega no clique
   document.querySelectorAll<HTMLElement>('.tt').forEach(fig => fig.querySelector('button')!.addEventListener('click', () => {
@@ -70,7 +93,10 @@ async function boot() {
   }, { once: true }));
   // contador de pontos de venda
   document.querySelectorAll<HTMLElement>('.count').forEach(el => { const to = +el.dataset.to!; if (reduced) return; el.textContent = '0'; const o = { v: 0 };
-    gsap.to(o, { v: to, duration: 1.4, ease: 'power2.out', onUpdate: () => { el.textContent = String(Math.round(o.v)); }, scrollTrigger: { trigger: el, start: 'top 80%', once: true } }); });
+    const plus = el.parentElement!.querySelector('i'); if (plus) gsap.set(plus, { scale: 0.5, opacity: 0, transformOrigin: '20% 80%' });
+    gsap.to(o, { v: to, duration: 1.4, ease: 'power2.out', onUpdate: () => { el.textContent = String(Math.round(o.v)); },
+      onComplete: () => { if (plus) gsap.to(plus, { scale: 1, opacity: 1, duration: 0.5, ease: 'back.out(2.4)' }); },
+      scrollTrigger: { trigger: el, start: 'top 80%', once: true } }); });
 
   const tickDrinks = initDrinks(); initPlaylists();
   const t0 = performance.now();
