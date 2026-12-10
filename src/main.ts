@@ -117,7 +117,7 @@ async function boot() {
   }
   requestAnimationFrame(raf);
   document.getElementById('veil')!.classList.add('out');
-  (window as any).__stage = stage; (window as any).__toggle = toggle; (window as any).__lenis = lenis;
+  (window as any).__stage = stage; if (import.meta.env.DEV) (window as any).__gsap = gsap; (window as any).__toggle = toggle; (window as any).__lenis = lenis;
   setTimeout(() => ((window as any).__done = true), 600);
 }
 boot();

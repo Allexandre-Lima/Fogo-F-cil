@@ -231,3 +231,19 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .big-num { filter: drop-shadow(0 0 48px rgba(248,94,0,.22)); }
 .big-num i { display: inline-block; }
 @media (prefers-reduced-motion: reduce) { .mq-track, .pins i.you { animation: none; } }
+
+/* drinks: abas com preenchimento por clip-path, barra deslizante, nome gigante ao fundo */
+.drink-tabs { position: relative; }
+.drink-tabs button .t { position: relative; display: inline-block; }
+.drink-tabs button .t::after { content: attr(data-t); position: absolute; inset: 0; color: var(--acc); -webkit-text-stroke: 0; clip-path: inset(0 100% 0 0); transition: clip-path .45s var(--ease-out); }
+.drink-tabs button[aria-selected="true"] { color: transparent; -webkit-text-stroke-color: transparent; }
+.drink-tabs button[aria-selected="true"] .t::after { clip-path: inset(0 0 0 0); }
+.drink-tabs button[aria-selected="true"] small { color: var(--ink); }
+.tab-bar { position: absolute; left: 0; top: 0; width: 3px; height: 30px; border-radius: 3px; background: var(--acc); transition: background-color .4s var(--ease-out); pointer-events: none; }
+.drink-view { isolation: isolate; }
+.drink-word { position: absolute; inset: 0; z-index: -1; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
+.drink-word .w { grid-area: 1 / 1; display: flex; overflow: hidden; padding: .1em 0; font-family: Anton; font-size: clamp(80px, 8vw, 128px); line-height: 1; white-space: nowrap; color: transparent; -webkit-text-stroke: 1.2px color-mix(in srgb, var(--acc) 45%, transparent); }
+.drink-word .c { display: inline-block; }
+.drink-pulse { position: absolute; left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; border-radius: 50%; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--acc) 55%, transparent), transparent); opacity: 0; pointer-events: none; }
+.recipe { overflow: hidden; }
+@media (max-width: 819px) { .drink-word .w { font-size: 64px; } .drink-pulse { width: 260px; height: 260px; margin: -130px 0 0 -130px; } }
