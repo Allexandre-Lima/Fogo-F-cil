@@ -56,7 +56,21 @@ export function initDrinks() {
   const view = sec.querySelector('.drink-view') as HTMLElement;
   const word = document.createElement('div'); word.className = 'drink-word'; word.setAttribute('aria-hidden', 'true'); view.prepend(word);
   const pulse = document.createElement('div'); pulse.className = 'drink-pulse'; pulse.setAttribute('aria-hidden', 'true'); view.prepend(pulse);
-  const letters = (txt: string) => `<span class="w">${[...txt].map(c => `<span class="c">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</span>`;
+  // O nome é medido e ajustado para caber inteiro na largura da área do copo, em qualquer tela.
+  // Se numa linha só ficaria pequeno demais (ex.: LIMONADA SUÍÇA), quebra em duas linhas.
+  const meas = document.createElement('canvas').getContext('2d')!;
+  const lineW = (s: string) => { meas.font = '100px Anton'; return meas.measureText(s).width; };
+  const chars = (s: string) => [...s].map(c => `<span class="c">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
+  const fitWord = (el: HTMLElement) => {
+    const txt = el.dataset.t!; el.style.fontSize = ''; const base = parseFloat(getComputedStyle(el).fontSize);
+    const avail = (view.clientWidth || 320) * 0.92; let lines = [txt]; let fs = Math.min(base, avail / lineW(txt) * 100);
+    const sp = txt.indexOf(' ');
+    if (fs < base * 0.75 && sp > 0) { lines = [txt.slice(0, sp), txt.slice(sp + 1)]; fs = Math.min(base, avail / Math.max(...lines.map(lineW)) * 100); }
+    const html = lines.map(l => `<span class="l">${chars(l)}</span>`).join(''); if (el.innerHTML !== html) el.innerHTML = html;
+    el.style.fontSize = fs.toFixed(1) + 'px';
+  };
+  const addWord = (txt: string) => { const el = document.createElement('span'); el.className = 'w'; el.dataset.t = txt; word.append(el); fitWord(el); return el; };
+  new ResizeObserver(() => word.querySelectorAll<HTMLElement>('.w').forEach(fitWord)).observe(view);
   // indicador da aba ativa: barra que desliza entre as abas
   const bar = document.createElement('span'); bar.className = 'tab-bar'; bar.setAttribute('aria-hidden', 'true'); tabs.append(bar);
   const moveBar = (b: HTMLElement, instant: boolean) => {
@@ -88,13 +102,13 @@ export function initDrinks() {
     meta.textContent = `${d.tempo.toUpperCase()} DE PREPARO · ARRASTE PARA GIRAR`;
     const nome = (d.aba || d.nome).toUpperCase();
     if (first || reduced) {
-      recipe.innerHTML = recipeHTML(d); word.innerHTML = letters(nome);
+      recipe.innerHTML = recipeHTML(d); word.replaceChildren(); addWord(nome);
       if (ready) models.forEach(m => { m.visible = m === next; m.position.x = 0; m.scale.setScalar(1); }); return;
     }
     busyTl?.progress(1);
     const tl = busyTl = gsap.timeline();
     // 1) nome ao fundo: letras antigas sobem, novas entram de baixo
-    const oldW = word.querySelector('.w'); word.insertAdjacentHTML('beforeend', letters(nome)); const newW = word.lastElementChild!;
+    const oldW = word.querySelector('.w'); const newW = addWord(nome);
     if (oldW) tl.to(oldW.querySelectorAll('.c'), { yPercent: -110, duration: 0.3, ease: 'power2.in', stagger: 0.012, onComplete: () => oldW.remove() }, 0);
     tl.fromTo(newW.querySelectorAll('.c'), { yPercent: 110 }, { yPercent: 0, duration: 0.7, ease: 'expo.out', stagger: 0.022 }, 0.18);
     // 2) copo: o atual sai girando para o lado, o novo entra girando do outro lado

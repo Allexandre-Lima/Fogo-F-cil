@@ -244,7 +244,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .tab-bar { position: absolute; left: 0; top: 0; width: 3px; height: 30px; border-radius: 3px; background: var(--acc); transition: background-color .4s var(--ease-out); pointer-events: none; }
 .drink-view { isolation: isolate; }
 .drink-word { position: absolute; inset: 0; z-index: -1; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
-.drink-word .w { grid-area: 1 / 1; display: flex; overflow: hidden; padding: .1em 0; font-family: Anton; font-size: clamp(80px, 8vw, 128px); line-height: 1; white-space: nowrap; color: transparent; -webkit-text-stroke: 1.2px color-mix(in srgb, var(--acc) 45%, transparent); }
+.drink-word .w { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; font-family: Anton; font-size: clamp(80px, 8vw, 128px); line-height: 1; white-space: nowrap; color: transparent; -webkit-text-stroke: 1.2px color-mix(in srgb, var(--acc) 45%, transparent); }
+.drink-word .l { display: flex; overflow: hidden; padding: .08em 0; }
+/* telas médias (tablet deitado, notebook pequeno): três colunas espremiam o copo; abas e receita à esquerda, copo à direita */
+@media (min-width: 820px) and (max-width: 1199px) {
+  .drinks-ui { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "tabs view" "recipe view"; align-items: start; gap: 28px 32px; }
+  .drink-tabs { grid-area: tabs; } .recipe { grid-area: recipe; }
+  .drink-view { grid-area: view; height: 100%; min-height: 560px; }
+  .drink-tabs button { font-size: 36px; }
+}
 .drink-word .c { display: inline-block; }
 .drink-pulse { position: absolute; left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; border-radius: 50%; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--acc) 55%, transparent), transparent); opacity: 0; pointer-events: none; }
 .recipe { overflow: hidden; }
