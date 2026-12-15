@@ -6,12 +6,117 @@
 <title>Fogo Fácil — O carvão que já vem com acendedor</title>
 <meta name="description" content="Carvão Fogo Fácil 1,5 kg: o saco vai inteiro para a churrasqueira. Acendeu o pavio, o fogo faz o resto. 30 minutos de brasa, até 4 pessoas, sem sujeira." />
 <meta name="theme-color" content="#121110" />
-<link rel="icon" href="./img/logo.png" />
+<link rel="icon" href="./img/favicon.png" />
 <link rel="preload" href="./fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="./fonts/archivo-narrow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+<style>
+/* Pré-loading do pavio: fica no HTML para aparecer antes do JavaScript. Só transform e opacity animam,
+   então a fagulha continua viva mesmo quando o navegador está ocupado compilando o 3D. */
+#veil { position: fixed; inset: 0; z-index: 100; background: #121110; overflow: hidden; }
+#veil svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#veil .vlogo { position: absolute; left: 50%; top: 50%; width: 94px; height: 133px; margin: -96px 0 0 -47px; opacity: 0; transition: opacity .4s; }
+#veil .vlogo.on { opacity: .95; }
+#veil .vtxt { position: absolute; left: 0; right: 0; top: 50%; margin-top: 56px; text-align: center; font: 600 13px/1 'Archivo Narrow', system-ui, sans-serif; letter-spacing: .16em; color: #8A8580; }
+#veil .vtxt b { color: #F85E00; font-weight: 600; display: inline-block; min-width: 3.2em; text-align: left; }
+#spark, #flash { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+#spark b { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, #fff6d6 0 16%, #ffb347 28%, rgba(248,94,0,.5) 50%, rgba(248,94,0,0) 70%); animation: vflick .11s steps(2) infinite alternate; }
+#spark i { position: absolute; left: -1.5px; top: -1.5px; width: 3px; height: 3px; border-radius: 50%; background: #ffc070; opacity: 0; }
+#spark i:nth-child(2) { animation: vf1 .62s linear infinite; }
+#spark i:nth-child(3) { animation: vf2 .74s linear .2s infinite; }
+#spark i:nth-child(4) { animation: vf3 .55s linear .35s infinite; }
+#spark i:nth-child(5) { animation: vf4 .8s linear .1s infinite; }
+@keyframes vflick { from { transform: scale(.85); opacity: .85; } to { transform: scale(1.12); opacity: 1; } }
+@keyframes vf1 { 0% { transform: none; opacity: 1; } 100% { transform: translate(-14px, -22px); opacity: 0; } }
+@keyframes vf2 { 0% { transform: none; opacity: 1; } 100% { transform: translate(16px, -18px); opacity: 0; } }
+@keyframes vf3 { 0% { transform: none; opacity: 1; } 100% { transform: translate(-6px, -28px); opacity: 0; } }
+@keyframes vf4 { 0% { transform: none; opacity: 1; } 100% { transform: translate(10px, 12px); opacity: 0; } }
+#flash b { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle, #ffe2a8 0 12%, rgba(255,140,40,.85) 32%, rgba(248,94,0,0) 70%); opacity: 0; }
+#veil .vbar { display: none; position: absolute; left: 50%; top: 50%; width: 140px; height: 2px; margin: 72px 0 0 -70px; background: #3a3835; }
+#veil .vbar i { display: block; height: 100%; background: #F85E00; transform-origin: 0 50%; transform: scaleX(0); }
+@media (prefers-reduced-motion: reduce) {
+  #veil svg, #spark, #flash, #veil .vtxt { display: none; }
+  #veil .vbar { display: block; }
+}
+</style>
 </head>
 <body>
-<div id="veil"><img src="./img/logo.png" alt="" /></div>
+<div id="veil" role="progressbar" aria-label="Carregando o site" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <svg aria-hidden="true"><g id="vg">
+    <path id="vrope" fill="none" stroke="#3b2f25" stroke-width="5" stroke-linecap="round" />
+    <path id="vbraid" fill="none" stroke="#6b5338" stroke-width="3" stroke-dasharray="4 5" stroke-linecap="round" />
+    <path id="vash" fill="none" stroke="#1d1b1a" stroke-width="6" stroke-linecap="round" />
+    <path id="vglow" fill="none" stroke="#F85E00" stroke-width="4" stroke-linecap="round" opacity=".9" />
+    <g id="vseal"><polygon id="vstar" fill="#2a2724" /><path id="vast" fill="none" stroke="#F85E00" stroke-linecap="round" /><text id="vlbl" text-anchor="middle" fill="#F85E00" font-family="Anton, sans-serif">ACENDA AQUI</text></g>
+  </g></svg>
+  <img class="vlogo" src="./img/logo.webp" alt="" width="94" height="133" onload="this.classList.add('on')" />
+  <p class="vtxt">ACENDENDO <b>0%</b></p>
+  <div class="vbar"><i></i></div>
+  <div id="flash"><b></b></div>
+  <div id="spark"><b></b><i></i><i></i><i></i><i></i></div>
+</div>
+<script>
+// Pré-loading: o pavio queima conforme as etapas reais do carregamento (main.ts chama __veil.to e __veil.done).
+// Entre uma etapa e outra a fagulha avança devagar, sem nunca chegar à próxima sozinha.
+(function () {
+  var veil = document.getElementById('veil'), $ = function (id) { return document.getElementById(id); };
+  var vw = innerWidth, vh = innerHeight, mobile = vw < 820 || vw / vh < 0.9;
+  var fw = mobile ? 390 : 1440, fh = mobile ? 844 : 900, S = Math.min(vw / fw, vh / fh);
+  if (mobile && vw >= 700) S = Math.min(S, 1.21 * Math.min(vw / 768, vh / 1024) * (768 / 390) / 1.6);
+  var OX = (vw - fw * S) / 2, OY = (vh - fh * S) / 2;
+  // selo ACENDA AQUI no mesmo lugar e tamanho do selo do hero (stage.ts)
+  var sx = mobile ? 318 : 137, sy = mobile ? 190 : 252, r = mobile ? 40 : 70;
+  var d = mobile ? 'M30 830 C120 800 340 790 340 690 S120 640 70 570 S60 380 140 300 S290 250 318 190'
+                 : 'M1400 840 C1180 880 1010 700 860 640 S560 600 430 640 S230 600 210 470 S170 300 137 252';
+  ['vrope', 'vbraid', 'vash', 'vglow'].forEach(function (id) { $(id).setAttribute('d', d); });
+  $('vg').setAttribute('transform', 'translate(' + OX + ' ' + OY + ') scale(' + S + ')');
+  var pts = []; for (var i = 0; i < 44; i++) { var a = i / 44 * Math.PI * 2, rr = i % 2 ? r * 0.86 : r; pts.push((sx + Math.cos(a) * rr).toFixed(1) + ',' + (sy + Math.sin(a) * rr).toFixed(1)); }
+  $('vstar').setAttribute('points', pts.join(' '));
+  var ar = r * 0.2, ast = ''; for (var k = 0; k < 3; k++) { var b = k * Math.PI / 3 + Math.PI / 2, cx = Math.cos(b) * ar, cy = Math.sin(b) * ar; ast += 'M' + (sx - cx) + ' ' + (sy - r * 0.1 - cy) + 'L' + (sx + cx) + ' ' + (sy - r * 0.1 + cy); }
+  $('vast').setAttribute('d', ast); $('vast').setAttribute('stroke-width', r * 0.11);
+  var lbl = $('vlbl'); lbl.setAttribute('x', sx); lbl.setAttribute('y', sy + r * 0.5); lbl.setAttribute('font-size', r * 0.2);
+  var rope = $('vrope'), L = rope.getTotalLength(), ash = $('vash'), glow = $('vglow'), spark = $('spark'), txt = document.querySelector('#veil .vtxt b'), bar = document.querySelector('#veil .vbar i');
+  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var t0 = performance.now(), st = { p: 0, a: 0, b: 0.3, ts: t0, done: false, lit: false }, last = -1, goneOk;
+  var V = window.__veil = {
+    gone: new Promise(function (ok) { goneOk = ok; }),
+    to: function (a, b) { if (st.done) return; st.a = Math.max(st.a, a); st.b = Math.max(b, st.a); st.ts = performance.now(); },
+    done: function () { st.done = true; st.a = st.b = 1; }
+  };
+  function draw(p) {
+    var len = p * L, pt = rope.getPointAtLength(len);
+    ash.setAttribute('stroke-dasharray', len + ' ' + (L + 10));
+    var g = Math.min(len, 40 / S); glow.setAttribute('stroke-dasharray', g + ' ' + (L + 10)); glow.setAttribute('stroke-dashoffset', g - len); glow.style.opacity = g > 0.5 ? '' : 0;
+    spark.style.transform = 'translate3d(' + (OX + pt.x * S) + 'px,' + (OY + pt.y * S) + 'px,0)';
+    var pc = Math.round(p * 100); if (pc !== last) { last = pc; txt.textContent = pc + '%'; veil.setAttribute('aria-valuenow', pc); }
+    bar.style.transform = 'scaleX(' + p + ')';
+  }
+  function tick(now) {
+    var target = st.a + (st.b - st.a) * 0.9 * (1 - Math.exp(-(now - st.ts) / 1400));
+    st.p = st.done ? Math.min(1, st.p + (1 - st.p) * 0.35 + 0.01) : st.p + (target - st.p) * 0.08;
+    if (st.done && st.p > 0.995 && now - t0 > 800) { st.p = 1; draw(1); return ignite(); }
+    draw(st.p); requestAnimationFrame(tick);
+  }
+  function gone() { veil.remove(); goneOk(); }
+  function ignite() {
+    if (st.lit) return; st.lit = true;
+    var x = OX + sx * S, y = OY + sy * S;
+    if (reduced) { veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).onfinish = gone; return; }
+    spark.style.display = 'none';
+    var fl = document.querySelector('#flash b'); $('flash').style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    fl.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(2.2)', offset: 0.3 }, { opacity: 0, transform: 'scale(6)' }], { duration: 700, easing: 'cubic-bezier(.23,1,.32,1)' });
+    $('vstar').setAttribute('fill', '#3a1a08');
+    var R = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y)) + 20;
+    var hole = function (q) { return 'path(evenodd, "M0 0H' + vw + 'V' + vh + 'H0Z M' + (x - q) + ' ' + y + 'a' + q + ' ' + q + ' 0 1 0 ' + 2 * q + ' 0a' + q + ' ' + q + ' 0 1 0 ' + -2 * q + ' 0Z")'; };
+    var anim = CSS.supports('clip-path', hole(1))
+      ? veil.animate([{ clipPath: hole(0.5) }, { clipPath: hole(R) }], { duration: 650, delay: 90, easing: 'cubic-bezier(.77,0,.175,1)', fill: 'forwards' })
+      : veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 120, fill: 'forwards' });
+    anim.onfinish = gone;
+  }
+  // segurança: se algo der errado no carregamento, o site aparece mesmo assim
+  setTimeout(V.done, 12000);
+  requestAnimationFrame(tick);
+})();
+</script>
 
 <header id="nav">
   <a class="brand" href="#topo" aria-label="Fogo Fácil, início"><span class="logo"></span></a>

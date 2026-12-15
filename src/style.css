@@ -13,13 +13,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--brasa); outline-offset: 3px; }
 
-#veil { position: fixed; inset: 0; z-index: 100; background: var(--carvao); display: grid; place-items: center; transition: opacity .5s var(--ease-out), visibility .5s; }
-#veil img { width: 96px; opacity: .9; animation: pulse 1.2s ease-in-out infinite alternate; }
-@keyframes pulse { to { opacity: .35; transform: scale(.97); } }
-#veil.out { opacity: 0; visibility: hidden; }
 
 /* logo laranja via máscara, para trocar de cor junto com o fundo */
-.logo { display: block; width: 46px; aspect-ratio: .706; background: currentColor; -webkit-mask: url('/img/logo.png') center / contain no-repeat; mask: url('/img/logo.png') center / contain no-repeat; }
+.logo { display: block; width: 46px; aspect-ratio: .706; background: currentColor; -webkit-mask: url('/img/logo.webp') center / contain no-repeat; mask: url('/img/logo.webp') center / contain no-repeat; }
 
 #nav { position: fixed; z-index: 30; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 32px; padding: 18px 40px; color: var(--ink); transition: color .2s var(--ease-out), background-color .25s var(--ease-out); }
 #nav .brand { color: var(--brasa); transition: color .2s var(--ease-out); }
@@ -101,6 +97,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pl .player { position: absolute; left: 26px; right: 26px; top: 26px; height: 232px; opacity: 0; transform: translateY(8px); transition: opacity .25s var(--ease-out), transform .25s var(--ease-out); }
 .pl.on .player { opacity: 1; transform: none; transition-delay: .3s; }
 .pl .player iframe { width: 100%; height: 100%; border: 0; border-radius: 14px; background: #000; }
+.pl:not(.on) .player { visibility: hidden; pointer-events: none; }
+.pl .play { display: inline-flex; align-items: center; gap: 10px; height: 46px; padding: 0 22px; border-radius: 99px; background: rgba(18,17,16,.72); border: 1px solid rgba(238,237,232,.35); color: var(--ink); font-weight: 600; font-size: 13px; letter-spacing: .1em; cursor: pointer; transition: background .2s var(--ease-out), transform .16s var(--ease-out); }
+.pl .play span { color: var(--brasa); font-size: 15px; }
+@media (hover: hover) and (pointer: fine) { .pl .play:hover { background: rgba(18,17,16,.92); } }
+.pl .play:active { transform: scale(.97); }
+.pl .play:focus-visible { outline: 2px solid var(--brasa); outline-offset: 3px; }
 .pl .open { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; height: 38px; padding: 0 18px; border-radius: 99px; background: var(--brasa); color: var(--carvao); font-weight: 600; font-size: 13px; letter-spacing: .1em; opacity: 0; pointer-events: none; transition: opacity .2s var(--ease-out), transform .16s var(--ease-out); }
 .pl.on .open { opacity: 1; pointer-events: auto; transition-delay: .3s; }
 .pl .open:active { transform: scale(.97); }

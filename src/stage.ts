@@ -19,7 +19,8 @@ export function frame(): Frame {
   const vw = innerWidth, vh = innerHeight; const mobile = vw < 820 || vw / vh < 0.9;
   const fw = mobile ? 390 : 1440, fh = mobile ? 844 : 900;
   let S = Math.min(vw / fw, vh / fh); if (mobile && vw >= 700) S = Math.min(S, 1.21 * Math.min(vw / 768, vh / 1024) * (768 / 390) / 1.6);
-  return { mobile, S, OX: (vw - fw * S) / 2, OY: (vh - fh * S) / 2, vw, vh, dpr: Math.min(devicePixelRatio || 1, 2) };
+  // celular: no máximo 1,5× (a diferença para 3× quase não aparece e são 4× menos pixels)
+  return { mobile, S, OX: (vw - fw * S) / 2, OY: (vh - fh * S) / 2, vw, vh, dpr: Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2) };
 }
 
 let capRatio = 0.735, capTopRatio = 0.12;
@@ -119,16 +120,23 @@ vec2 haze(vec2 uv){ vec2 d=(uv-uBag)/uBagR; float fall=exp(-dot(d,d)*2.2)*(0.55+
 export class Stage {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(18, 1, 1, 20000);
   f!: Frame; CAMZ = 1; KZ = 1; planes: THREE.Mesh[] = []; objs: Obj[] = []; saco: SacoRuntime; sacoPivot = new THREE.Group(); shadow: THREE.Mesh;
-  heroMat!: THREE.ShaderMaterial; hero: Record<StateKey, ReturnType<typeof heroLayers>> = {} as any; heroTex: THREE.Texture[] = [];
+  heroMat!: THREE.ShaderMaterial; heroTex: THREE.Texture[] = [];
+  heroT: Record<StateKey, { s: THREE.Texture; w: THREE.Texture; o: THREE.Texture; capUv: number; baseUv: number }> = {} as any;
+  warm: THREE.PointLight; dprScale = 1; ft = 0; fn = 0;
   cur: StateKey = 'A'; next: StateKey = 'B'; pw = 0; slide = 0; sacoVisible = true; heroBrasa = 0; finalBrasa = 0; reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  grill: HTMLImageElement | null = null; sheet = objectSheet(); sparks!: THREE.Points;
+  grill: HTMLImageElement | null = null; sparks!: THREE.Points;
+  // folha de objetos só é desenhada se houver objetos flutuantes (hoje não há; custava 0,3 s no celular)
+  private _sheet: THREE.Texture | null = null; get sheet() { return this._sheet ??= objectSheet(); }
   bbq: GrillRuntime = createGrill();
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.NoToneMapping;
+  constructor(canvas: HTMLCanvasElement, loader?: THREE.TextureLoader) {
+    // antialias só abaixo de 2×: em telas densas o custo é alto e o serrilhado não aparece
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: frame().dpr < 2 }); this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.NoToneMapping;
+    // a checagem de erros obriga o navegador a esperar cada compilação de shader terminar
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     const dl = new THREE.DirectionalLight('#fff', 2.2); dl.position.set(-0.6, 1, 0.9); this.scene.add(dl); this.scene.add(new THREE.AmbientLight('#fff', 0.35));
-    const warm = new THREE.PointLight('#ff6a1a', 0, 2000, 1.2); warm.name = 'warm'; this.scene.add(warm);
-    this.saco = createSacoModel(); this.sacoPivot.add(this.saco.group); this.scene.add(this.sacoPivot);
+    const warm = this.warm = new THREE.PointLight('#ff6a1a', 0, 2000, 1.2); warm.name = 'warm'; this.scene.add(warm);
+    this.saco = createSacoModel(loader); this.sacoPivot.add(this.saco.group); this.scene.add(this.sacoPivot);
     const sc = document.createElement('canvas'); sc.width = 256; sc.height = 64; const sx = sc.getContext('2d')!; const g = sx.createRadialGradient(128, 32, 0, 128, 32, 128); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(.55, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); sx.setTransform(1, 0, 0, 0.25, 0, 24); sx.fillStyle = g; sx.fillRect(0, 0, 256, 256);
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, opacity: 0.5, depthWrite: false })); this.scene.add(this.shadow);
     // fagulhas subindo da churrasqueira
@@ -144,17 +152,31 @@ export class Stage {
   async build(grill: HTMLImageElement) {
     this.grill = grill; this.resize();
   }
+  // Compila todos os shaders do palco (saco, churrasqueira, fagulhas, planos) e desenha as telas
+  // de início e fim por baixo do véu, para o primeiro quadro visível não travar.
+  async warmup() {
+    this.bbq.setVisible(true);
+    try { await this.renderer.compileAsync(this.scene, this.camera); } catch { /* sem compileAsync: os desenhos abaixo compilam */ }
+    const vh = this.f.vh; for (const y of [3 * vh, 2.6 * vh, 0]) this.render(y, 0);
+  }
+  // resolução adaptativa: se a média de quadros passar de 22 ms, reduz os pixels desenhados em 20%
+  perf(dt: number) {
+    if (dt > 100) return; this.ft += dt; this.fn++;
+    if (this.fn < 90) return; const avg = this.ft / this.fn; this.ft = this.fn = 0;
+    if (avg > 22 && this.f.dpr * this.dprScale > 1.01) { this.dprScale = Math.max(1 / this.f.dpr, this.dprScale - 0.2); this.renderer.setPixelRatio(this.f.dpr * this.dprScale); this.renderer.setSize(this.f.vw, this.f.vh, false); }
+  }
   bagScreen() { const f = this.f; const [x, y] = P(f, f.mobile ? 195 : 720, f.mobile ? 560 : 470); const h = (f.mobile ? 250 : 560) * f.S; return { x, y, h, w: h * 0.86 }; }
   resize() {
-    const f = this.f = frame(); this.renderer.setPixelRatio(f.dpr); this.renderer.setSize(f.vw, f.vh, false);
+    const f = this.f = frame(); this.renderer.setPixelRatio(f.dpr * this.dprScale); this.renderer.setSize(f.vw, f.vh, false);
     this.camera.aspect = f.vw / f.vh; this.CAMZ = (f.vh / 2) / Math.tan(THREE.MathUtils.degToRad(9)); this.camera.position.set(0, 0, this.CAMZ); this.camera.near = 10; this.camera.far = this.CAMZ + 3000; this.camera.updateProjectionMatrix();
     this.KZ = (this.CAMZ + 1100) / this.CAMZ;
-    for (const p of this.planes) { this.scene.remove(p); (p.material as THREE.ShaderMaterial).dispose(); } this.planes = []; this.heroTex.forEach(t => t.dispose()); this.heroTex = [];
+    for (const p of this.planes) { this.scene.remove(p); (p.material as THREE.ShaderMaterial).dispose(); p.geometry.dispose(); } this.planes = []; this.heroTex.forEach(t => t.dispose()); this.heroTex = [];
     for (const o of this.objs) this.scene.remove(o.mesh); this.objs = [];
-    this.hero.A = heroLayers(f, 'A'); this.hero.B = heroLayers(f, 'B');
+    const T = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; this.heroTex.push(t); return t; };
+    // as 6 texturas do hero (2 estados) são criadas uma vez por tamanho de tela; a troca ACENDE/BRASA só troca os uniforms
+    for (const k of ['A', 'B'] as StateKey[]) { const L = heroLayers(f, k); this.heroT[k] = { s: T(L.s), w: T(L.w), o: T(L.o), capUv: L.capUv, baseUv: L.baseUv }; }
     const geo = new THREE.PlaneGeometry(f.vw * this.KZ, f.vh * this.KZ);
     const common = () => ({ uBag: { value: new THREE.Vector2(.5, .5) }, uBagR: { value: new THREE.Vector2(.2, .3) }, uTime: { value: 0 }, uHaze: { value: 1 } });
-    const T = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; this.heroTex.push(t); return t; };
     this.heroMat = new THREE.ShaderMaterial({ vertexShader: VERT, uniforms: { ...common(), tA: { value: null }, tB: { value: null }, wA: { value: null }, wB: { value: null }, oA: { value: null }, oB: { value: null }, cwA: { value: new THREE.Color() }, cwB: { value: new THREE.Color() }, pw: { value: 0 }, base: { value: 0.5 }, capH: { value: 0.3 } },
       fragmentShader: HAZE + `
       uniform sampler2D tA,tB,wA,wB,oA,oB; uniform vec3 cwA,cwB; uniform float pw,base,capH; varying vec2 vUv;
@@ -192,11 +214,8 @@ export class Stage {
     }
   }
   applyHero(a: StateKey, b: StateKey) {
-    this.heroTex.splice(0, 6).forEach(t => t.dispose());
-    const T = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; return t; };
-    const A = this.hero[a], B = this.hero[b]; const u = this.heroMat.uniforms;
-    const ts = [T(A.s), T(B.s), T(A.w), T(B.w), T(A.o), T(B.o)]; this.heroTex.unshift(...ts);
-    u.tA.value = ts[0]; u.tB.value = ts[1]; u.wA.value = ts[2]; u.wB.value = ts[3]; u.oA.value = ts[4]; u.oB.value = ts[5];
+    const A = this.heroT[a], B = this.heroT[b]; const u = this.heroMat.uniforms;
+    u.tA.value = A.s; u.tB.value = B.s; u.wA.value = A.w; u.wB.value = B.w; u.oA.value = A.o; u.oB.value = B.o;
     u.cwA.value.set(STATES[a].wordC); u.cwB.value.set(STATES[b].wordC); u.base.value = A.baseUv; u.capH.value = A.capUv;
   }
   render(scrollY: number, t: number) {
@@ -216,10 +235,10 @@ export class Stage {
     this.saco.group.rotation.set(0.04 * drop, spin, 0); this.sacoPivot.visible = this.sacoVisible;
     this.finalBrasa = sm(2.55, 2.97, sc); const br = Math.max(sc < 1 ? this.heroBrasa * (1 - sm(0.3, 0.9, sc)) : 0, this.finalBrasa);
     this.saco.setBrasa(br); this.saco.tick(t);
-    const warm = this.scene.getObjectByName('warm') as THREE.PointLight; warm.intensity = br * 3.5; warm.position.set((bx - f.vw / 2) / mag, -(by + bag.h * 0.4 - vh / 2) / mag, z + 200);
+    const warm = this.warm; warm.intensity = br * 3.5; warm.position.set((bx - f.vw / 2) / mag, -(by + bag.h * 0.4 - vh / 2) / mag, z + 200);
     // churrasqueira (só na 4ª tela)
     const gw = gd.w * f.S; const showG = top3 < vh * 1.2;
-    this.bbq.group.visible = showG;
+    this.bbq.setVisible(showG);
     const gs = (bag.h / this.saco.height) / mag * 0.88; this.bbq.group.position.set((gpx - f.vw / 2) / mag, -(gy - vh / 2) / mag, z); this.bbq.group.scale.setScalar(gs);
     this.bbq.setHeat(this.finalBrasa); this.bbq.tick(t);
     // sombra

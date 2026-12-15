@@ -46,7 +46,7 @@ function glassMat(side: THREE.Side) {
 function baseCore(g: GlassSpec, tint: string) {
   const tex = canvasTex(8, 128, x => { const gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, tint); gr.addColorStop(0.18, tint); gr.addColorStop(0.32, '#eef3f3'); gr.addColorStop(0.9, '#d7dede'); gr.addColorStop(1, '#ffffff'); x.fillStyle = gr; x.fillRect(0, 0, 8, 128); });
   const geo = new THREE.CylinderGeometry(rAt(g, g.base) - 0.004, g.rBot - 0.006, g.base - 0.012, 72, 1);
-  const m = new THREE.Mesh(geo, fresnel(new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, opacity: 0.22, roughness: 0.05, envMapIntensity: 1.8, clearcoat: 1, depthWrite: false }), 2, 0.55));
+  const m = new THREE.Mesh(geo, fresnel(new THREE.MeshStandardMaterial({ map: tex, transparent: true, opacity: 0.22, roughness: 0.05, envMapIntensity: 1.8, depthWrite: false }), 2, 0.55));
   m.position.y = (g.base - 0.012) / 2 + 0.008; m.renderOrder = 4; return m;
 }
 // gotas de condensação: casca levemente maior que o vidro
@@ -77,9 +77,9 @@ function liquid(g: GlassSpec, c: { top: string; mid: string; bot: string; surf: 
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const map = specks ? canvasTex(512, 512, x => { x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 260; i++) { x.fillStyle = rnd() < 0.7 ? '#8fb73a' : '#b9d46a'; x.save(); x.translate(rnd() * 512, rnd() * 512); x.rotate(rnd() * 3); x.fillRect(0, 0, 2 + rnd() * 7, 1.5 + rnd() * 1.5); x.restore(); } }) : null;
   if (map) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(3, 2); }
-  const mk = (side: THREE.Side, op: number, order: number) => { const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ vertexColors: true, map, side, transparent: true, opacity: op, roughness: 0.12, clearcoat: 0.4, envMapIntensity: 0.7, emissive: new THREE.Color(c.mid), emissiveIntensity: 0.32, depthWrite: side === THREE.FrontSide })); m.renderOrder = order; return m; };
+  const mk = (side: THREE.Side, op: number, order: number) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map, side, transparent: true, opacity: op, roughness: 0.12, envMapIntensity: 0.7, emissive: new THREE.Color(c.mid), emissiveIntensity: 0.32, depthWrite: side === THREE.FrontSide })); m.renderOrder = order; return m; };
   grp.add(mk(THREE.BackSide, opBack, 1), mk(THREE.FrontSide, opFront, 3));
-  const surf = new THREE.Mesh(new THREE.CircleGeometry(rAt(g, L) - g.wall - 0.003, 72), new THREE.MeshPhysicalMaterial({ color: c.surf, map, transparent: true, opacity: Math.min(1, opFront + 0.15), roughness: 0.05, clearcoat: 1, envMapIntensity: 1.2, depthWrite: false }));
+  const surf = new THREE.Mesh(new THREE.CircleGeometry(rAt(g, L) - g.wall - 0.003, 72), new THREE.MeshStandardMaterial({ color: c.surf, map, transparent: true, opacity: Math.min(1, opFront + 0.15), roughness: 0.05, envMapIntensity: 1.2, depthWrite: false }));
   surf.rotation.x = -Math.PI / 2; surf.position.y = L; surf.renderOrder = 3; grp.add(surf);
   return grp;
 }
@@ -93,12 +93,17 @@ const iceTex = canvasTex(256, 256, x => {
 });
 function iceCube(s: number, tint: string, order: number) {
   const m = new THREE.Mesh(new RoundedBoxGeometry(s, s * (0.9 + rnd() * 0.15), s * (0.92 + rnd() * 0.1), 3, s * 0.16),
-    fresnel(new THREE.MeshPhysicalMaterial({ color: tint, map: iceTex, transparent: true, opacity: 0.3, roughness: 0.08, clearcoat: 1, envMapIntensity: 2.4, depthWrite: false }), 1.8, 0.75));
+    fresnel(new THREE.MeshStandardMaterial({ color: tint, map: iceTex, transparent: true, opacity: 0.3, roughness: 0.08, envMapIntensity: 2.4, depthWrite: false }), 1.8, 0.75));
   m.renderOrder = order; m.rotation.set(rnd() * 0.9, rnd() * 3, rnd() * 0.9); return m;
 }
 
 // ---------- frutas ----------
+// a textura de cada fruta é desenhada uma vez e reaproveitada por todas as fatias
+const citrusCache = new Map<object, THREE.Texture>();
 function citrusTex(o: { rind: string; rind2: string; pith: string; flesh: string; flesh2: string; segs: number }) {
+  let t = citrusCache.get(o); if (!t) citrusCache.set(o, t = citrusTexRaw(o)); return t;
+}
+function citrusTexRaw(o: { rind: string; rind2: string; pith: string; flesh: string; flesh2: string; segs: number }) {
   return canvasTex(512, 512, x => {
     const C = 256; x.fillStyle = o.rind; x.beginPath(); x.arc(C, C, 255, 0, 7); x.fill();
     x.fillStyle = o.rind2; x.beginPath(); x.arc(C, C, 246, 0, 7); x.fill();
@@ -120,14 +125,14 @@ function citrusSlice(o: typeof LIME, R: number, thick: number, half: boolean) {
   const geo = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: true, bevelThickness: thick * 0.25, bevelSize: R * 0.03, bevelSegments: 3, curveSegments: 48 });
   geo.translate(0, 0, -thick / 2);
   const uv = geo.attributes.uv as THREE.BufferAttribute, p = geo.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + p.getX(i) / (2 * R), 0.5 + p.getY(i) / (2 * R));
-  const face = new THREE.MeshPhysicalMaterial({ map: citrusTex(o), roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.2, sheen: 0.3 });
+  const face = new THREE.MeshStandardMaterial({ map: citrusTex(o), roughness: 0.3 });
   const rind = new THREE.MeshStandardMaterial({ color: half ? o.rind : o.rind, roughness: 0.55 });
   return new THREE.Mesh(geo, [face, rind]);
 }
 function lime_wedge(R: number) { // gomo: um quarto do limão, com casca curva
   const g = new THREE.Group(); const geo = new THREE.SphereGeometry(R, 32, 16, 0, Math.PI / 2, 0, Math.PI); geo.scale(1, 1.25, 1);
   g.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: LIME.rind2, roughness: 0.5, side: THREE.DoubleSide })));
-  const flesh = new THREE.MeshPhysicalMaterial({ map: citrusTex(LIME), roughness: 0.35, clearcoat: 0.6, side: THREE.DoubleSide });
+  const flesh = new THREE.MeshStandardMaterial({ map: citrusTex(LIME), roughness: 0.3, side: THREE.DoubleSide });
   const half = (rot: number) => { const s = new THREE.Shape(); s.absellipse(0, 0, R, R * 1.25, -Math.PI / 2, Math.PI / 2, false); const m = new THREE.Mesh(new THREE.ShapeGeometry(s, 32), flesh); m.rotation.y = rot; return m; };
   g.add(half(0)); g.add(half(-Math.PI / 2)); return g;
 }

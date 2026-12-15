@@ -3,7 +3,7 @@
 // texturas projetadas das vistas da ficha, cordinha, ilhoses e estado BRASA (emissivo).
 import * as THREE from 'three';
 
-export type SacoRuntime = { group: THREE.Group; setBrasa: (v: number) => void; tick: (t: number) => void; width: number; height: number; depth: number };
+export type SacoRuntime = { group: THREE.Group; setBrasa: (v: number) => void; tick: (t: number) => void; loadDetail: () => void; width: number; height: number; depth: number };
 
 const W = 1.0, H = 1.074, D = 0.40;
 
@@ -11,7 +11,7 @@ function smooth(a: number, b: number, x: number) { const t = Math.min(1, Math.ma
 function hash(x: number, y: number, z: number) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); }
 
 function bodyGeometry() {
-  const g = new THREE.BoxGeometry(W, H, D, 48, 52, 16);
+  const g = new THREE.BoxGeometry(W, H, D, 32, 36, 10);
   const p = g.attributes.position as THREE.BufferAttribute;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -41,10 +41,20 @@ function bodyGeometry() {
   return g;
 }
 
+// relevo do papel (normal e roughness) entra depois da revelação. Até lá ficam texturas 1×1 neutras
+// no mesmo lugar, para o shader já nascer compilado com os mapas e não recompilar quando chegarem.
+function lazyTex(color: string) {
+  const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d')!; x.fillStyle = color; x.fillRect(0, 0, 1, 1);
+  const t = new THREE.Texture(c); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); t.anisotropy = 8; return t;
+}
+
 export function createSacoModel(loader = new THREE.TextureLoader(), base = './models/saco/'): SacoRuntime {
   const tex = (f: string, srgb = true) => { const t = loader.load(base + f); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-  const normal = tex('paper_normal.png', false); normal.wrapS = normal.wrapT = THREE.RepeatWrapping; normal.repeat.set(2, 2);
-  const rough = tex('paper_roughness.png', false); rough.wrapS = rough.wrapT = THREE.RepeatWrapping; rough.repeat.set(2, 2);
+  const normal = lazyTex('#8080ff'), rough = lazyTex('#ffffff');
+  const loadDetail = () => {
+    const l = new THREE.TextureLoader();
+    ([[normal, 'paper_normal.jpg'], [rough, 'paper_roughness.jpg']] as const).forEach(([t, f]) => l.load(base + f, img => { t.image = img.image; t.needsUpdate = true; img.dispose(); }));
+  };
 
   // emissivo da brasa: gradiente de baixo para cima com manchas
   const ec = document.createElement('canvas'); ec.width = 256; ec.height = 256; const ex = ec.getContext('2d')!;
@@ -54,7 +64,7 @@ export function createSacoModel(loader = new THREE.TextureLoader(), base = './mo
   const emissiveMap = new THREE.CanvasTexture(ec); emissiveMap.colorSpace = THREE.SRGBColorSpace;
 
   const paper = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, normalMap: normal, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: rough, roughness: 0.95, metalness: 0, envMapIntensity: 0.35, color: new THREE.Color(0.82, 0.82, 0.82), emissive: new THREE.Color('#ff4a00'), emissiveMap, emissiveIntensity: 0 });
-  const mats = [paper(tex('side.jpg')), paper(tex('side.jpg')), paper(tex('top.jpg')), paper(tex('top.jpg')), paper(tex('front.jpg')), paper(tex('back.jpg'))];
+  const mats = [paper(tex('side.webp')), paper(tex('side.webp')), paper(tex('top.webp')), paper(tex('top.webp')), paper(tex('front.webp')), paper(tex('back.webp'))];
 
   const group = new THREE.Group(); group.name = 'saco-fogo-facil';
   const body = new THREE.Mesh(bodyGeometry(), mats); body.name = 'corpo'; body.position.y = -H / 2; group.add(body);
@@ -87,5 +97,5 @@ export function createSacoModel(loader = new THREE.TextureLoader(), base = './mo
 
   const setBrasa = (v: number) => { for (const m of mats) m.emissiveIntensity = v * 1.3; };
   const tick = (t: number) => { emissiveMap.offset.y = Math.sin(t * 2.1) * 0.015; for (const m of mats) if (m.emissiveIntensity > 0) m.emissiveIntensity *= 0.97 + 0.06 * (0.5 + 0.5 * Math.sin(t * 7.3)); };
-  return { group, setBrasa, tick, width: W, height: H + 0.15, depth: D };
+  return { group, setBrasa, tick, loadDetail, width: W, height: H + 0.15, depth: D };
 }

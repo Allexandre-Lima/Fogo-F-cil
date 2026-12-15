@@ -19,8 +19,8 @@ export const DRINKS: Drink[] = [
 
 export type Playlist = { id: string; nome: string; clima: string; spotify: string; capa: string };
 export const PLAYLISTS: Playlist[] = [
-  { id: 'baila', nome: 'Baila Reggaeton', clima: 'Festa, hits do momento', spotify: '37i9dQZF1DWY7IeIP1cdjF', capa: './img/cover-baila.jpg' },
-  { id: 'mansion', nome: 'Mansión Reggaetón', clima: 'Noite, batida pesada', spotify: '37i9dQZF1DWZjqjZMudx9T', capa: './img/cover-mansion.jpg' },
-  { id: 'viva', nome: 'Viva Latino', clima: 'Pop latino para todo mundo', spotify: '37i9dQZF1DX10zKzsJ2jva', capa: './img/cover-viva.jpg' },
-  { id: 'oldschool', nome: 'Old School Reggaeton', clima: 'Clássicos dos anos 2000', spotify: '37i9dQZF1DX8SfyqmSFDwe', capa: './img/cover-oldschool.jpg' },
+  { id: 'baila', nome: 'Baila Reggaeton', clima: 'Festa, hits do momento', spotify: '37i9dQZF1DWY7IeIP1cdjF', capa: './img/cover-baila.webp' },
+  { id: 'mansion', nome: 'Mansión Reggaetón', clima: 'Noite, batida pesada', spotify: '37i9dQZF1DWZjqjZMudx9T', capa: './img/cover-mansion.webp' },
+  { id: 'viva', nome: 'Viva Latino', clima: 'Pop latino para todo mundo', spotify: '37i9dQZF1DX10zKzsJ2jva', capa: './img/cover-viva.webp' },
+  { id: 'oldschool', nome: 'Old School Reggaeton', clima: 'Clássicos dos anos 2000', spotify: '37i9dQZF1DX8SfyqmSFDwe', capa: './img/cover-oldschool.webp' },
 ];

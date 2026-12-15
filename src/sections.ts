@@ -2,25 +2,51 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { createDrink, DrinkId } from './three/drinks';
+import type { DrinkId } from './three/drinks';
 import { DRINKS, PLAYLISTS } from './data';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// espera o navegador ficar ocioso (Safari não tem requestIdleCallback)
+const idle = () => new Promise<void>(ok => 'requestIdleCallback' in window ? requestIdleCallback(() => ok(), { timeout: 400 }) : setTimeout(ok, 30));
 
 export function initDrinks() {
   const sec = document.getElementById('drinks')!; const tabs = sec.querySelector('.drink-tabs')!; const recipe = sec.querySelector('.recipe') as HTMLElement; const meta = sec.querySelector('.drink-meta') as HTMLElement;
   const canvas = document.getElementById('drink3d') as HTMLCanvasElement;
-  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); r.outputColorSpace = THREE.SRGBColorSpace; r.setPixelRatio(Math.min(devicePixelRatio, 2));
-  const scene = new THREE.Scene(); scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-  const dl = new THREE.DirectionalLight('#fff', 2.2); dl.position.set(-0.6, 1, 0.9); scene.add(dl); const fl = new THREE.DirectionalLight('#fff', 1.1); fl.position.set(0.7, 0.6, -1); scene.add(fl);
-  const rim = new THREE.PointLight('#ff6a1a', 6, 8, 1.5); rim.position.set(1.2, 0.4, -1); scene.add(rim);
+  // O 3D dos drinks é montado sob demanda: depois que o site aparece (tempo ocioso) ou quando a seção
+  // chega a 2 telas de distância, o que vier primeiro. Um copo por vez, para não travar a rolagem.
+  let r: THREE.WebGLRenderer | null = null; let ready = false; let starting: Promise<void> | null = null; let building = false;
+  const scene = new THREE.Scene(); const pivot = new THREE.Group(); scene.add(pivot);
   const cam = new THREE.PerspectiveCamera(22, 1, 0.01, 50); cam.position.set(0, 0.6, 4.4); cam.lookAt(0, 0.02, 0);
-  const pivot = new THREE.Group(); scene.add(pivot);
-  const models = new Map<DrinkId, THREE.Group>(); DRINKS.forEach(d => { const m = createDrink(d.id); m.visible = false; models.set(d.id, m); pivot.add(m); });
+  const models = new Map<DrinkId, THREE.Group>();
   let cur: DrinkId | null = null; let visible = false; let drag = 0, vel = 0, lastX = 0, dragging = false;
-  const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h || !r) return; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  const start = () => starting ??= (async () => {
+    building = true;
+    const { createDrink } = await import('./three/drinks');
+    const mobile = matchMedia('(max-width: 819px)').matches; const dpr = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
+    r = new THREE.WebGLRenderer({ canvas, antialias: dpr < 2, alpha: true }); r.outputColorSpace = THREE.SRGBColorSpace; r.setPixelRatio(dpr); r.debug.checkShaderErrors = import.meta.env.DEV;
+    scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+    const dl = new THREE.DirectionalLight('#fff', 2.2); dl.position.set(-0.6, 1, 0.9); scene.add(dl); const fl = new THREE.DirectionalLight('#fff', 1.1); fl.position.set(0.7, 0.6, -1); scene.add(fl);
+    const rim = new THREE.PointLight('#ff6a1a', 6, 8, 1.5); rim.position.set(1.2, 0.4, -1); scene.add(rim);
+    resize();
+    // o drink da aba ativa primeiro; os outros em seguida
+    const order = [...DRINKS].sort((a, b) => (b.id === cur ? 1 : 0) - (a.id === cur ? 1 : 0));
+    for (const d of order) { await idle(); const m = createDrink(d.id); m.visible = false; models.set(d.id, m); pivot.add(m); }
+    await idle();
+    // compila um copo por vez (sem travar) e desenha cada um uma vez, para as texturas subirem antes de aparecer
+    canvas.style.visibility = 'hidden';
+    for (const m of models.values()) {
+      models.forEach(o => { o.visible = o === m; }); await idle();
+      try { await r.compileAsync(scene, cam); } catch { /* sem compileAsync: o render abaixo compila */ }
+      await idle(); r.render(scene, cam);
+    }
+    canvas.style.visibility = ''; building = false;
+    models.forEach((m, id) => { m.visible = id === cur; m.position.x = 0; m.scale.setScalar(1); m.rotation.z = 0; });
+    ready = true;
+  })();
   new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { rootMargin: '100px' }).observe(canvas);
+  new IntersectionObserver(([e], io) => { if (e.isIntersecting) { io.disconnect(); start(); } }, { rootMargin: '200% 0px' }).observe(canvas);
   canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (!dragging) return; const dx = e.clientX - lastX; lastX = e.clientX; vel = dx * 0.012; drag += vel; });
   const end = () => { dragging = false; }; canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
@@ -52,7 +78,8 @@ export function initDrinks() {
       <h4 class="anim">PREPARO</h4><ol>${d.passos.map(x => `<li class="anim">${x}</li>`).join('')}</ol>`;
   let busyTl: gsap.core.Timeline | null = null;
   function select(id: DrinkId, first = false) {
-    if (id === cur) return; const d = DRINKS.find(x => x.id === id)!; const prevId = cur; const prev = prevId ? models.get(prevId)! : null; const next = models.get(id)!; cur = id;
+    if (id === cur) return; const d = DRINKS.find(x => x.id === id)!; const prevId = cur; cur = id;
+    const prev = ready && prevId ? models.get(prevId)! : null; const next = ready ? models.get(id)! : null;
     const idx = DRINKS.findIndex(x => x.id === id), pIdx = prevId ? DRINKS.findIndex(x => x.id === prevId) : idx; const dir = idx >= pIdx ? 1 : -1;
     const btn = tabs.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
     tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
@@ -62,7 +89,7 @@ export function initDrinks() {
     const nome = (d.aba || d.nome).toUpperCase();
     if (first || reduced) {
       recipe.innerHTML = recipeHTML(d); word.innerHTML = letters(nome);
-      models.forEach(m => { m.visible = m === next; m.position.x = 0; m.scale.setScalar(1); }); return;
+      if (ready) models.forEach(m => { m.visible = m === next; m.position.x = 0; m.scale.setScalar(1); }); return;
     }
     busyTl?.progress(1);
     const tl = busyTl = gsap.timeline();
@@ -74,7 +101,7 @@ export function initDrinks() {
     if (prev) tl.to(prev.position, { x: -0.9 * dir, duration: 0.32, ease: 'power2.in' }, 0)
       .to(prev.scale, { x: 0.8, y: 0.8, z: 0.8, duration: 0.32, ease: 'power2.in', onComplete: () => { prev.visible = false; prev.position.x = 0; prev.scale.setScalar(1); } }, 0)
       .to(prev.rotation, { z: 0.25 * dir, duration: 0.32, ease: 'power2.in', onComplete: () => { prev.rotation.z = 0; } }, 0);
-    tl.call(() => { next.visible = true; }, [], 0.26)
+    if (next) tl.call(() => { next.visible = true; }, [], 0.26)
       .fromTo(next.position, { x: 0.9 * dir }, { x: 0, duration: 0.9, ease: 'expo.out' }, 0.26)
       .fromTo(next.scale, { x: 0.8, y: 0.8, z: 0.8 }, { x: 1, y: 1, z: 1, duration: 0.9, ease: 'expo.out' }, 0.26)
       .fromTo(next.rotation, { z: -0.25 * dir }, { z: 0, duration: 0.9, ease: 'expo.out' }, 0.26)
@@ -101,11 +128,12 @@ export function initDrinks() {
       .to(recipe.querySelectorAll('.anim'), { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out', stagger: 0.04 }, 0.25);
   }
 
-  return (t: number) => {
-    if (!visible) return; if (!dragging) { vel *= 0.94; drag += vel; }
+  const tick = (t: number) => {
+    if (!visible || !ready || !r) return; if (!dragging) { vel *= 0.94; drag += vel; }
     const m = cur ? models.get(cur)! : null; if (m) { m.rotation.y = (reduced ? 0.3 : t * 0.35) + drag + spin.v; pivot.position.y = reduced ? 0 : Math.sin(t * 1.2) * 0.02; }
     r.render(scene, cam);
   };
+  return { tick, start, building: () => building };
 }
 
 export function initPlaylists() {
@@ -114,17 +142,22 @@ export function initPlaylists() {
   PLAYLISTS.forEach((p, i) => {
     const el = document.createElement('div'); el.className = 'pl'; el.tabIndex = 0; el.setAttribute('role', 'tab'); el.dataset.id = p.spotify;
     el.innerHTML = `<img class="cover" src="${p.capa}" alt="" loading="lazy" /><div class="shade"></div>
-      <div class="player"></div>
+      <div class="player"><button class="play" type="button" aria-label="Ouvir ${p.nome} aqui no site (carrega o player do Spotify)"><span aria-hidden="true">▶</span> OUVIR AQUI</button></div>
       <div class="info"><span class="num">0${i + 1}</span><h3 class="name">${p.nome}</h3><p class="clima">${p.clima}</p>
       <a class="open" href="https://open.spotify.com/playlist/${p.spotify}" target="_blank" rel="noopener">ABRIR NO SPOTIFY ↗</a></div>`;
-    el.addEventListener('click', () => select(i)); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); } });
+    el.addEventListener('click', () => select(i)); el.addEventListener('keydown', e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); select(i); } });
+    el.querySelector('.play')!.addEventListener('click', e => { e.stopPropagation(); select(i); load(i); });
     row.append(el); cards.push(el);
   });
+  let loaded = false;
+  function load(k: number) {
+    const c = cards[k]; const pl = c.querySelector('.player')!; if (pl.querySelector('iframe')) return; loaded = true;
+    const f = document.createElement('iframe'); f.src = `https://open.spotify.com/embed/playlist/${c.dataset.id}?utm_source=generator&theme=0`; f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'; f.title = `Playlist ${PLAYLISTS[k].nome} no Spotify`; pl.replaceChildren(f);
+  }
   function select(i: number) {
-    cards.forEach((c, k) => { const on = k === i; c.classList.toggle('on', on); c.setAttribute('aria-selected', String(on));
-      const pl = c.querySelector('.player')!;
-      if (on && !pl.firstChild) { const f = document.createElement('iframe'); f.src = `https://open.spotify.com/embed/playlist/${c.dataset.id}?utm_source=generator&theme=0`; f.loading = 'lazy'; f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'; f.title = `Playlist ${PLAYLISTS[k].nome} no Spotify`; pl.append(f); }
-    });
+    cards.forEach((c, k) => { const on = k === i; c.classList.toggle('on', on); c.setAttribute('aria-selected', String(on)); });
+    // depois que a pessoa abriu um player, os outros cartões carregam o seu ao serem escolhidos
+    if (loaded) load(i);
   }
   select(0);
 }

@@ -2,7 +2,7 @@
 // Unidades do saco (largura do saco = 1). Origem no centro da borda superior; o corpo desce em -y.
 import * as THREE from 'three';
 
-export type GrillRuntime = { group: THREE.Group; setHeat: (v: number) => void; tick: (t: number) => void; width: number };
+export type GrillRuntime = { group: THREE.Group; setHeat: (v: number) => void; tick: (t: number) => void; setVisible: (v: boolean) => void; width: number };
 
 const rnd = (() => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
 function rrect(w: number, h: number, r: number) {
@@ -71,6 +71,9 @@ export function createGrill(): GrillRuntime {
   return {
     group: g, width: IW + 2 * T,
     setHeat: v => { heat = v; },
+    // esconde só as malhas: a luz continua na cena (com intensidade 0) para o número de luzes não mudar.
+    // Se mudasse, o three.js recompilaria todos os shaders da cena quando a churrasqueira aparece.
+    setVisible: v => { for (const c of g.children) if (!(c as THREE.Light).isLight) c.visible = v; },
     tick: t => { const f = 0.85 + 0.1 * Math.sin(t * 7.3) + 0.05 * Math.sin(t * 17.1); emberMat.emissiveIntensity = heat * 2.4 * f; (glow.material as THREE.MeshBasicMaterial).opacity = heat * 0.9 * f; light.intensity = heat * 2.2 * f; },
   };
 }
